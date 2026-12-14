@@ -34,6 +34,7 @@ else:
         # All files were removed: stop answering from documents that are gone
         clear_index()
         st.session_state.flash_message = "Documents removed. Upload new files to continue."
+        st.rerun()  # the sidebar was already drawn with the old state; redraw it
     flash = st.session_state.pop("flash_message", None)
     if flash:
         with status_slot:
