@@ -13,7 +13,7 @@ logger = logging.getLogger("intelliassist")
 NOT_FOUND_REPLY = (
     "🔎 I couldn't find anything in your documents that relates to that question, "
     "so I won't guess. Try asking about something specific from the documents. "
-    "For a general overview, use the **Smart Summarizer** tab."
+    "For a general overview, use the **Summarizer** tab."
 )
 RATE_LIMIT_REPLY = (
     f"⏳ You've reached the limit of {config.MAX_REQUESTS_PER_SESSION} AI requests "
