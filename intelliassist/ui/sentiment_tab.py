@@ -8,7 +8,8 @@ from intelliassist.prompts import build_analysis_prompt
 
 
 def render_sentiment_tab():
-    st.subheader("NLP Document Intelligence")
+    st.subheader("Tone, intent and themes")
+    st.caption("Understand how the document sounds, why it was written and what it is about.")
     if not st.session_state.all_text:
         st.info("Upload and process documents to run semantic tone and intent extraction.")
     else:

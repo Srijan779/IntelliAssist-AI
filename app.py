@@ -37,7 +37,7 @@ else:
             st.success(flash)
 
 # Dashboard Tabs
-tab1, tab2, tab3 = st.tabs(["💬 Explainable RAG Chatbot", "📝 Smart Summarizer", "📊 Sentiment & Intent Analysis"])
+tab1, tab2, tab3 = st.tabs(["💬 Chat", "📝 Summarizer", "📊 Sentiment & Intent"])
 
 with tab1:
     render_chat_tab()

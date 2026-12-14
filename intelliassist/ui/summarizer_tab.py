@@ -8,7 +8,8 @@ from intelliassist.prompts import build_summary_prompt
 
 
 def render_summarizer_tab():
-    st.subheader("Multi-Format Executive Summarizer")
+    st.subheader("Summarize your documents")
+    st.caption("Pick a style and get a summary of everything you uploaded.")
     if not st.session_state.all_text:
         st.info("Upload and process documents to enable automated summarization.")
     else:

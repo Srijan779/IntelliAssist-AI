@@ -10,7 +10,8 @@ import re
 
 OPERATIONS = {"count", "list", "sum", "average", "min", "max"}
 COMPARISONS = {"<", "<=", ">", ">=", "==", "!=", "contains", "not_contains"}
-MAX_ROWS_SHOWN = 60
+MAX_ROWS_SHOWN = 60       # for 'list' questions
+PREVIEW_ROWS = 10         # other questions only preview the matching rows
 _MISSING_AS_ZERO = {"NIL", "NILL", "ZERO"}
 
 
@@ -204,10 +205,12 @@ def format_result(result: dict) -> str:
     elif result["rows"] and op != "sum" and op != "average":
         cols = result["show_columns"]
         lines += ["", "| " + " | ".join(_md_cell(c) for c in cols) + " |", "|" + "---|" * len(cols)]
-        for r in result["rows"][:MAX_ROWS_SHOWN]:
+        limit = MAX_ROWS_SHOWN if op == "list" else PREVIEW_ROWS
+        for r in result["rows"][:limit]:
             lines.append("| " + " | ".join(_md_cell(r.get(c, "")) for c in cols) + " |")
-        if len(result["rows"]) > MAX_ROWS_SHOWN:
-            lines.append(f"\n...and {len(result['rows']) - MAX_ROWS_SHOWN} more.")
+        if len(result["rows"]) > limit:
+            hint = "" if op == "list" else " Ask me to list them to see more."
+            lines.append(f"\n...and {len(result['rows']) - limit} more.{hint}")
 
     lines.append(f"\nSource: {result['source']} (computed exactly from the table; the AI only interpreted your question)")
     return "\n".join(lines)

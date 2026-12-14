@@ -10,11 +10,8 @@ API_KEY = os.getenv("GEMINI_API_KEY", "")
 # UI
 PAGE_TITLE = "IntelliAssist AI | Smart Document Assistant"
 PAGE_ICON = "📑"
-APP_TITLE = "📑 IntelliAssist AI: Enterprise Document Intelligence"
-APP_CAPTION = (
-    "Production-grade RAG pipeline with dense vector search, "
-    "explainable source attribution, and NLP insights."
-)
+APP_NAME = "IntelliAssist AI"
+APP_TAGLINE = "Ask questions about your documents. Every answer cites its source."
 
 # Ingestion / retrieval
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
