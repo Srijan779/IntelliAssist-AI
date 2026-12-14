@@ -5,7 +5,12 @@ import streamlit as st
 
 from intelliassist import config
 from intelliassist.document_loader import extract_text_from_file
-from intelliassist.guardrails import filter_relevant, is_overview_question
+from intelliassist.guardrails import (
+    chunks_containing,
+    extract_identifiers,
+    filter_relevant,
+    is_overview_question,
+)
 
 
 @st.cache_resource
@@ -56,9 +61,23 @@ def build_index(uploaded_files):
 
 
 def retrieve_chunks(vector_db, question: str, k: int = config.RETRIEVAL_K) -> list[str]:
-    """Top-k chunks that pass the relevance guardrail (may be empty)."""
+    """Chunks for a question: exact-ID matches first, then relevance-gated semantic hits.
+
+    May be empty (nothing relevant), in which case the caller must not guess.
+    """
+    # 1. Exact lookups (entry numbers, IDs...) that embeddings tend to miss
+    exact = []
+    identifiers = extract_identifiers(question)
+    if identifiers:
+        all_chunks = [d.page_content for d in vector_db.docstore._dict.values()]
+        exact = chunks_containing(identifiers, all_chunks)
+
+    # 2. Semantic search, gated by distance
     scored = vector_db.similarity_search_with_score(question, k=k)
     relevant = filter_relevant(scored)
-    if not relevant and is_overview_question(question):
+    if not relevant and not exact and is_overview_question(question):
         relevant = [doc.page_content for doc, _ in scored]
-    return relevant
+
+    merged = list(exact)
+    merged += [c for c in relevant if c not in merged]
+    return merged

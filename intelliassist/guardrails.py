@@ -75,6 +75,38 @@ def filter_relevant(docs_with_scores, max_distance: float = None) -> list[str]:
     return [doc.page_content for doc, score in docs_with_scores if score <= cutoff]
 
 
+# ---------- exact-match lookups ----------
+# Dense embeddings are weak at exact codes (roll/entry numbers, IDs, invoice numbers),
+# so tokens that contain a digit are also searched for literally in the chunks.
+_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9/_.\-]*\d[A-Za-z0-9/_.\-]*|\d[A-Za-z0-9/_.\-]*")
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def extract_identifiers(question: str) -> list[str]:
+    """Digit-containing tokens (entry numbers, IDs, dates) found in the question."""
+    found = []
+    for tok in _ID_RE.findall(question):
+        norm = _normalize(tok)
+        if len(norm) >= 3 and norm not in found:
+            found.append(norm)
+    return found
+
+
+def chunks_containing(identifiers: list[str], chunks: list[str], limit: int = 4) -> list[str]:
+    """Chunks that literally contain any identifier (ignoring case, spaces, punctuation)."""
+    hits = []
+    for chunk in chunks:
+        norm = _normalize(chunk)
+        if any(i in norm for i in identifiers):
+            hits.append(chunk)
+            if len(hits) >= limit:
+                break
+    return hits
+
+
 # ---------- rate limiting ----------
 def allow_request(state) -> bool:
     """Count one AI request against the session budget. False if exhausted."""

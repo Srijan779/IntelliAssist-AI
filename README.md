@@ -2,6 +2,8 @@
 
 IntelliAssist AI is an end-to-end intelligent document assistant built using Python, Streamlit, LangChain, FAISS, and Google Gemini API. It enables users to upload documents (PDF, TXT, DOCX) and perform contextual Question Answering (with source and page citations), automated document summarization, and NLP sentiment/intent analysis.
 
+**Live demo:** https://srijan779-intelliassist-ai-app-ilnbh7.streamlit.app/
+
 ## Features
 - **Multi-Document Ingestion**: Supports `.pdf`, `.docx`, and `.txt` files.
 - **RAG Architecture**: Text chunking with `RecursiveCharacterTextSplitter` and dense semantic vector retrieval.
