@@ -32,6 +32,7 @@ def render_sidebar():
             type=["pdf", "txt", "docx"],
             accept_multiple_files=True,
             label_visibility="collapsed",
+            key=st.session_state.uploader_key,
         )
         process_btn = st.button("Re-index documents", type="primary", use_container_width=True)
         st.caption("Files are indexed automatically when you add them.")
