@@ -69,10 +69,19 @@ def is_overview_question(question: str) -> bool:
     return bool(_OVERVIEW_RE.search(question))
 
 
-def filter_relevant(docs_with_scores, max_distance: float = None) -> list[str]:
-    """Keep chunk texts whose FAISS distance is within the cutoff."""
-    cutoff = config.MAX_RELEVANCE_DISTANCE if max_distance is None else max_distance
-    return [doc.page_content for doc, score in docs_with_scores if score <= cutoff]
+# Questions that need EVERY row/section (counting, totals, listing, comparing),
+# which top-k retrieval cannot answer because it only sees a few chunks.
+_AGGREGATE_RE = re.compile(
+    r"\b(how many|number of \w+s|total|count|sum|average|"
+    r"list (all|every|the)|all (the )?\w+|every|each|"
+    r"highest|lowest|maximum|minimum|most|least|more than|less than|fewer than|"
+    r"greater than|at least|at most|duplicates?|unique|distinct)\b",
+    re.IGNORECASE,
+)
+
+
+def is_aggregate_question(question: str) -> bool:
+    return bool(_AGGREGATE_RE.search(question))
 
 
 # ---------- exact-match lookups ----------

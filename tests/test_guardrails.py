@@ -23,14 +23,6 @@ def test_validate_question():
     assert guardrails.validate_question("x" * (config.MAX_QUESTION_CHARS + 1))
 
 
-def test_filter_relevant_applies_cutoff():
-    near = SimpleNamespace(page_content="near")
-    far = SimpleNamespace(page_content="far")
-    pairs = [(near, 0.6), (far, 1.9)]
-    assert guardrails.filter_relevant(pairs) == ["near"]
-    assert guardrails.filter_relevant([(far, 1.9)]) == []
-
-
 def test_rate_limit():
     state = {}
     for _ in range(config.MAX_REQUESTS_PER_SESSION):
@@ -58,3 +50,11 @@ def test_exact_identifier_lookup():
     chunks = ["Ravi 25 BCM 040\nAman 25BCM-041", "unrelated text"]
     ids = guardrails.extract_identifiers("name for 25bcm041?")
     assert guardrails.chunks_containing(ids, chunks) == [chunks[0]]
+
+
+def test_aggregate_questions_detected():
+    assert guardrails.is_aggregate_question("total no of students who attended less than 10 classes")
+    assert guardrails.is_aggregate_question("How many people are listed?")
+    assert guardrails.is_aggregate_question("list all the courses")
+    assert not guardrails.is_aggregate_question("what is the entry number of Abrar")
+    assert not guardrails.is_aggregate_question("explain in brief")

@@ -16,13 +16,28 @@ from intelliassist.guardrails import (
 )
 from intelliassist.llm import ask_gemini
 from intelliassist.prompts import build_rag_prompt
-from intelliassist.vector_store import retrieve_chunks
+from intelliassist.qa import (
+    SMALL_TALK_REPLY,
+    answer_from_tables,
+    clean_answer,
+    format_history,
+    is_not_found,
+    is_small_talk,
+    plan_context,
+    recent_history,
+)
+
+NO_INDEX_REPLY = (
+    "⚠️ No documents are indexed yet. Upload files in the sidebar. "
+    "If your files are already listed there, the app was restarted: remove them and add them again."
+)
 
 
-def _render_sources(chunks):
-    with st.expander("🔍 View Retrieved Context Chunks from FAISS"):
+def _render_sources(chunks, whole_document):
+    title = "🔍 View sources" + (" (the whole document was read; most relevant passages shown)" if whole_document else "")
+    with st.expander(title):
         for idx, chunk in enumerate(chunks, 1):
-            st.markdown(f"**Chunk {idx}:**")
+            st.markdown(f"**Passage {idx}:**")
             st.code(chunk, language="text")
 
 
@@ -35,31 +50,55 @@ def _render_latency(seconds):
 
 def _answer_pending_question(user_question):
     """Generate the assistant reply for a question already shown in the history."""
-    guard_reply = None
     if st.session_state.vector_db is None:
-        guard_reply = "⚠️ Please upload and process documents in the sidebar first."
+        guard_reply = NO_INDEX_REPLY
     else:
         guard_reply = validate_question(user_question)
+
+    if guard_reply is None and is_small_talk(user_question):
+        guard_reply = SMALL_TALK_REPLY
 
     if guard_reply is not None:
         st.session_state.chat_history.append({"role": "assistant", "content": guard_reply})
         return
 
     with st.chat_message("assistant"):
-        with st.spinner("Executing dense vector similarity search & synthesis..."):
+        with st.spinner("Searching your documents and writing an answer..."):
             start_time = time.time()
-
-            # FAISS Similarity Search (relevance-gated)
-            context_chunks = retrieve_chunks(st.session_state.vector_db, user_question)
-            context = "\n\n".join(context_chunks)
-
-            if not context_chunks:
-                # Nothing relevant: don't call the LLM, don't guess
+            history = recent_history(st.session_state.chat_history)
+            plan = plan_context(
+                user_question,
+                history,
+                st.session_state.all_text,
+                st.session_state.chunks,
+                st.session_state.vector_db,
+                st.session_state.keyword_index,
+            )
+            sources = []
+            if not plan.relevant:
+                # Nothing in the documents relates to this: don't call the LLM, don't guess
                 bot_answer = NOT_FOUND_REPLY
             elif not allow_request(st.session_state):
                 bot_answer = RATE_LIMIT_REPLY
             else:
-                bot_answer = ask_gemini(build_rag_prompt(context, user_question))
+                history_text = format_history(history)
+                bot_answer = None
+                if plan.exhaustive:
+                    # Counting / totals over tables: computed exactly by code
+                    bot_answer = answer_from_tables(
+                        user_question, history_text, st.session_state.tables, ask_gemini
+                    )
+                if bot_answer is None:
+                    prompt = build_rag_prompt(
+                        plan.context,
+                        user_question,
+                        history=history_text,
+                        whole_document=plan.whole_document,
+                        exhaustive=plan.exhaustive,
+                    )
+                    bot_answer = clean_answer(ask_gemini(prompt))
+                    if not is_not_found(bot_answer) and not bot_answer.startswith("⚠️"):
+                        sources = plan.sources
             elapsed_time = round(time.time() - start_time, 2)
 
     # Save to state; the history loop renders it (answer, latency, sources) on rerun
@@ -67,7 +106,8 @@ def _answer_pending_question(user_question):
         "role": "assistant",
         "content": bot_answer,
         "latency": elapsed_time,
-        "sources": context_chunks
+        "sources": sources,
+        "whole_document": plan.whole_document,
     })
 
 
@@ -80,8 +120,8 @@ def render_chat_tab():
             st.markdown(msg["content"])
             if "latency" in msg:
                 _render_latency(msg["latency"])
-            if "sources" in msg and msg["sources"]:
-                _render_sources(msg["sources"])
+            if msg.get("sources"):
+                _render_sources(msg["sources"], msg.get("whole_document", False))
 
     # Reserve the spot where a pending answer will appear. Every widget below is
     # drawn BEFORE the slow LLM call, so Streamlit has no stale (faded) leftovers

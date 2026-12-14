@@ -5,19 +5,36 @@ from intelliassist.ui.chat_tab import render_chat_tab
 from intelliassist.ui.ingestion import process_documents
 from intelliassist.ui.sentiment_tab import render_sentiment_tab
 from intelliassist.ui.sidebar import render_sidebar
-from intelliassist.ui.state import init_session_state
+from intelliassist.ui.state import clear_index, init_session_state
 from intelliassist.ui.styles import setup_page
 from intelliassist.ui.summarizer_tab import render_summarizer_tab
-from intelliassist.vector_store import warm_up
+from intelliassist.vector_store import file_signature, warm_up
 
 setup_page()
 warm_up()
-uploaded_files, process_btn = render_sidebar()
 init_session_state()
+uploaded_files, process_btn = render_sidebar()
 
-# Pipeline Processing
-if process_btn:
-    process_documents(uploaded_files)
+# Fixed slot for ingestion messages. Keeping the number of top-level elements
+# identical on every run stops Streamlit from leaving a faded duplicate of the
+# tabs below the new ones.
+status_slot = st.container()
+
+# Pipeline Processing: index automatically whenever the set of uploaded files
+# changes (also rebuilds the index after an app restart), or on button press.
+upload_changed = bool(uploaded_files) and file_signature(uploaded_files) != st.session_state.indexed_signature
+if process_btn or upload_changed:
+    with status_slot:
+        process_documents(uploaded_files)
+else:
+    if not uploaded_files and st.session_state.indexed_signature is not None:
+        # All files were removed: stop answering from documents that are gone
+        clear_index()
+        st.session_state.flash_message = "Documents removed. Upload new files to continue."
+    flash = st.session_state.pop("flash_message", None)
+    if flash:
+        with status_slot:
+            st.success(flash)
 
 # Dashboard Tabs
 tab1, tab2, tab3 = st.tabs(["💬 Explainable RAG Chatbot", "📝 Smart Summarizer", "📊 Sentiment & Intent Analysis"])

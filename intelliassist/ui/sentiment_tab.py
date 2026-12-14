@@ -18,5 +18,6 @@ def render_sentiment_tab():
                 return
             with st.spinner("Evaluating semantics and communication intent..."):
                 sample_text = st.session_state.all_text[:config.SENTIMENT_CHAR_LIMIT]
-                analysis_output = ask_gemini(build_analysis_prompt(sample_text))
-                st.markdown(analysis_output)
+                st.session_state.analysis_output = ask_gemini(build_analysis_prompt(sample_text))
+        if st.session_state.get("analysis_output"):
+            st.markdown(st.session_state.analysis_output)

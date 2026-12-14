@@ -8,6 +8,7 @@ google-generativeai
 sentence-transformers
 faiss-cpu
 pypdf
+pdfplumber
 python-docx
 python-dotenv
 pytest

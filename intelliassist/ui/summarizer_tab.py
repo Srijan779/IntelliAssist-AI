@@ -21,6 +21,10 @@ def render_summarizer_tab():
                 st.warning(RATE_LIMIT_REPLY)
                 return
             with st.spinner("Synthesizing document contents..."):
-                sample_text = st.session_state.all_text[:config.SUMMARY_CHAR_LIMIT]
-                summary_output = ask_gemini(build_summary_prompt(summary_style, sample_text))
-                st.markdown(summary_output)
+                text = st.session_state.all_text
+                truncated = len(text) > config.SUMMARY_CHAR_LIMIT
+                prompt = build_summary_prompt(summary_style, text[:config.SUMMARY_CHAR_LIMIT], truncated)
+                # Kept in state so the summary survives other interactions (e.g. chatting)
+                st.session_state.summary_output = ask_gemini(prompt)
+        if st.session_state.get("summary_output"):
+            st.markdown(st.session_state.summary_output)

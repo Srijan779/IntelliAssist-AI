@@ -9,6 +9,10 @@ IntelliAssist AI is an end-to-end intelligent document assistant built using Pyt
 - **RAG Architecture**: Text chunking with `RecursiveCharacterTextSplitter` and dense semantic vector retrieval.
 - **BERT Embeddings**: Uses Hugging Face's `all-MiniLM-L6-v2` transformer model.
 - **Contextual Q&A with Citations**: Accurate, grounded answers citing document names and page numbers.
+- **Exact answers over tables**: Counts, totals, averages and filtered lists are computed by code from the document's tables (the AI only translates the question into a query), so numbers are exact.
+- **Hybrid retrieval**: Semantic search + BM25 keyword search + exact ID matching, merged with reciprocal rank fusion. Small documents are read whole, so nothing is missed.
+- **Conversation memory**: Follow-up questions ("which of them...", "count them once") use the recent chat.
+- **Guardrails**: Off-topic questions are refused without calling the AI; prompt-injection hardening; upload/question limits; session rate limit; safe error messages.
 - **Document Summarization**: Configurable summary lengths (Bullet Points, Short Executive, Detailed).
 - **Sentiment & Intent Extraction**: Zero-shot NLP classification of tone, communication intent, and key themes.
 
@@ -30,6 +34,9 @@ intelliassist_ai/
 │   ├── llm.py                  # Gemini client with model fallback and timeout
 │   ├── guardrails.py           # Input validation, relevance gate, rate limit, safe errors
 │   ├── prompts.py              # RAG, summary and analysis prompt templates
+│   ├── qa.py                   # Decides what the model sees: relevance gate, whole-doc vs retrieval, memory
+│   ├── retrieval.py            # BM25 keyword index and reciprocal rank fusion (pure Python)
+│   ├── tables.py               # Exact counting/totals over extracted tables
 │   └── ui/
 │       ├── styles.py           # Page config, CSS, title
 │       ├── state.py            # Session state initialisation
@@ -97,8 +104,10 @@ pytest tests
 ```
 
 ## How It Works
-1. **Document Upload**: Users upload single or multiple documents via the sidebar.
-2. **Text Extraction & Chunking**: Document text is extracted (`document_loader.py`) and divided into 1000-character chunks with 150-character overlap using `RecursiveCharacterTextSplitter` (`vector_store.py`).
-3. **Vector Store**: Chunks are embedded using Hugging Face's `all-MiniLM-L6-v2` and indexed into an in-memory FAISS database.
-4. **Context Retrieval**: When a query is asked, FAISS performs similarity search to retrieve the top 3 relevant chunks.
-5. **Generation**: The retrieved context and question are passed to Google Gemini (`llm.py`, prompts from `prompts.py`) to formulate a grounded response with source and page citations.
+1. **Upload**: Files are indexed automatically as soon as they are added (PDF, DOCX, TXT).
+2. **Extraction**: PDF tables are read with `pdfplumber`, so every table row becomes one self-describing line (`Column: value | ...`); Word tables are read too. Each chunk keeps a `[Document | Page]` label for citations.
+3. **Indexing**: Chunks are embedded with `all-MiniLM-L6-v2` into FAISS and also indexed for BM25 keyword search. Table rows are kept as structured data.
+4. **Relevance gate**: A question is answered only if it matches the documents (exact ID, semantic distance, or keyword coverage). Otherwise the app says so without calling the AI.
+5. **Context**: Documents up to ~60k characters (200k for counting questions) are sent whole; larger ones use hybrid retrieval.
+6. **Counting / totals over tables**: Gemini converts the question into a small JSON query; Python runs it exactly and shows the criteria and matching rows.
+7. **Generation**: Gemini answers from the context with recent conversation for follow-ups, and cites the source. "Not found" answers carry no citation.
