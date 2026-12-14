@@ -3,9 +3,17 @@
 Colours are translucent neutrals plus one indigo accent, so the same CSS looks
 right in both Streamlit's light and dark themes.
 """
+import base64
+import io
+from functools import lru_cache
+from pathlib import Path
+
 import streamlit as st
+from PIL import Image
 
 from intelliassist import config
+
+FAVICON_PATH = Path(__file__).resolve().parents[2] / "assets" / "favicon.png"
 
 CSS = """
 <style>
@@ -24,12 +32,7 @@ header[data-testid="stHeader"] { background: transparent; }
 
 /* ---------- brand header ---------- */
 .brand { display: flex; align-items: center; gap: 0.9rem; margin: 0 0 1.1rem 0; }
-.brand-logo {
-    width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
-    font-size: 1.5rem; color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
-}
+.brand-logo { width: 46px; height: 46px; border-radius: 14px; box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35); }
 .brand-name { font-size: 1.65rem; font-weight: 750; line-height: 1.15; letter-spacing: -0.02em; }
 .brand-tag { font-size: 0.92rem; color: var(--muted); margin-top: 2px; }
 
@@ -121,13 +124,31 @@ section[data-testid="stSidebar"] { border-right: 1px solid var(--line); }
 """
 
 
+@lru_cache(maxsize=1)
+def _favicon():
+    """(PIL image for the browser tab, base64 PNG for the header logo); emoji fallback if missing."""
+    try:
+        icon = Image.open(FAVICON_PATH).convert("RGBA")
+        small = io.BytesIO()
+        icon.resize((96, 96), Image.LANCZOS).save(small, format="PNG")
+        return icon, base64.b64encode(small.getvalue()).decode()
+    except OSError:
+        return config.PAGE_ICON, None
+
+
 def setup_page():
-    st.set_page_config(page_title=config.PAGE_TITLE, page_icon=config.PAGE_ICON, layout="wide")
+    icon, logo_b64 = _favicon()
+    st.set_page_config(page_title=config.PAGE_TITLE, page_icon=icon, layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
+    logo = (
+        f'<img class="brand-logo" alt="logo" src="data:image/png;base64,{logo_b64}">'
+        if logo_b64
+        else f'<div class="brand-logo">{config.PAGE_ICON}</div>'
+    )
     st.markdown(
         f"""
         <div class="brand">
-            <div class="brand-logo">{config.PAGE_ICON}</div>
+            {logo}
             <div>
                 <div class="brand-name">{config.APP_NAME}</div>
                 <div class="brand-tag">{config.APP_TAGLINE}</div>
